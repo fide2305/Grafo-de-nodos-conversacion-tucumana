@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversación política · Tucumán</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --ink: #1b1b1f; --muted: #70707a; --line: rgba(0,0,0,.08);
+    --card: rgba(255,255,255,.93); --gold: #d4a017;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--font); overflow: hidden; }
+  #graph { position: fixed; inset: 0; }
+  .card { position: fixed; background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+  /* ---------- panel izquierdo ---------- */
+  #left { top: 16px; left: 16px; width: 320px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+  #left .head { padding: 16px 16px 12px; }
+  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin-top: 2px; font-size: 12px; }
+  .search { position: relative; margin-top: 12px; }
+  .search input { width: 100%; padding: 10px 12px 10px 34px; border: 1px solid var(--line); border-radius: 10px; font: inherit;
+                  background: #fff; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .search input:focus { border-color: #9aa4b8; box-shadow: 0 0 0 3px rgba(31,79,209,.12); }
+  .search svg { position: absolute; left: 11px; top: 11px; width: 15px; height: 15px; color: var(--muted); }
+  #sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid var(--line); border-radius: 10px;
+          box-shadow: 0 12px 30px rgba(0,0,0,.12); overflow: hidden; z-index: 5; display: none; }
+  #sugg button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; }
+  #sugg button:hover, #sugg button.on { background: #f1f1ee; }
+  .scroll { overflow-y: auto; padding: 0 16px 16px; }
+  .sec { margin-top: 14px; }
+  .sec > label:not(.check), .sec > .lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+  input[type=range] { width: 100%; accent-color: #444; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border: 1px solid var(--line); border-radius: 999px;
+          background: #fff; cursor: pointer; font: inherit; transition: opacity .15s, background .15s; }
+  .chip:hover { background: #f1f1ee; }
+  .chip.off { opacity: .4; }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .chip small { color: var(--muted); }
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px; }
+  .ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--gold); background: #fff; display: inline-block; flex: none; }
+  .rank button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px);
+                 border: 0; background: none; border-radius: 8px; cursor: pointer; font: inherit; text-align: left; }
+  .rank button:hover { background: #f1f1ee; }
+  .rank .n { color: var(--muted); width: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+  .rank .v { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* ---------- panel derecho ---------- */
+  #right { top: 16px; right: 16px; width: 380px; max-height: calc(100vh - 32px); display: none; flex-direction: column; }
+  #right.open { display: flex; }
+  #right .scroll { padding-top: 16px; }
+  .x { position: absolute; top: 10px; right: 10px; border: 0; background: #efefec; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px; color: var(--muted); }
+  .x:hover { background: #e4e4df; }
+  .name { font-size: 18px; font-weight: 650; letter-spacing: -.01em; padding-right: 30px; word-break: break-word; }
+  .handle { color: var(--muted); text-decoration: none; }
+  .handle:hover { color: var(--ink); text-decoration: underline; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #efefec; font-size: 12px; }
+  .badge.gold { background: #fbf1d3; color: #7a5a00; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: #f4f4f1; border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 11.5px; }
+  .stat em { display: block; font-style: normal; color: var(--muted); font-size: 11px; margin-top: 1px; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #e8e8e4; margin: 4px 0 6px; }
+  .legend { color: var(--muted); font-size: 11.5px; }
+  .tabs { display: flex; gap: 4px; background: #efefec; border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+  .tabs button { flex: 1; padding: 6px 8px; border: 0; background: none; border-radius: 8px; cursor: pointer; font: inherit; color: var(--muted); }
+  .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
+  .nb { border-bottom: 1px solid var(--line); }
+  .nb:last-child { border-bottom: 0; }
+  .nb .top { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+  .nb .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; font: inherit; text-align: left; padding: 0; }
+  .nb .go:hover .nm { text-decoration: underline; }
+  .w { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 22px; text-align: right; }
+  .wbar { height: 3px; border-radius: 2px; background: #cfcfca; }
+  .ex { border: 0; background: #efefec; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; cursor: pointer; color: var(--muted); }
+  .ex:hover { background: #e4e4df; }
+  .posts { padding: 0 0 8px 17px; display: none; }
+  .posts.open { display: block; }
+  .posts a { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--ink); text-decoration: none; font-size: 12px; }
+  .posts a:hover { text-decoration: underline; }
+  .posts .t { color: var(--muted); width: 66px; }
+  .more { margin-top: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; padding: 4px 0; }
+  .more:hover { color: var(--ink); }
+  #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--muted); font-size: 12px; background: var(--card);
+          border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; pointer-events: none; white-space: nowrap; }
+  .graph-tooltip { background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line); border-radius: 10px !important;
+                   box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px 10px !important; font: 12px/1.4 var(--font) !important; }
+  @media (max-width: 900px) {
+    #left { width: calc(100vw - 32px); max-height: 42vh; }
+    #right { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-height: 52vh; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+
+<aside class="card" id="left">
+  <div class="head">
+    <h1>Conversación política · Tucumán</h1>
+    <div class="sub" id="count"></div>
+    <div class="search">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+      <input id="q" type="search" placeholder="Buscar cuenta o nombre…" autocomplete="off" spellcheck="false">
+      <div id="sugg"></div>
+    </div>
+  </div>
+  <div class="scroll">
+    <div class="sec">
+      <label for="size">Tamaño de los nodos según</label>
+      <select id="size"></select>
+    </div>
+    <div class="sec">
+      <div class="row"><span class="lbl" style="margin:0">Mínimo de menciones</span><b id="minv">1</b></div>
+      <input id="min" type="range" min="1" max="30" value="1">
+    </div>
+    <div class="sec">
+      <span class="lbl">Espacios (click para ocultar)</span>
+      <div class="chips" id="chips"></div>
+      <label class="check"><input type="checkbox" id="cargo"><span class="ring"></span>Solo políticos / con cargo</label>
+    </div>
+    <div class="sec rank">
+      <span class="lbl" id="ranklbl"></span>
+      <div id="rank"></div>
+    </div>
+  </div>
+</aside>
+
+<aside class="card" id="right">
+  <button class="x" id="close" title="Cerrar (Esc)">✕</button>
+  <div class="scroll" id="detail"></div>
+</aside>
+
+<div id="hint">Scroll para zoom · arrastrá el fondo para moverte · click en una cuenta para investigarla</div>
+
+<script src="lib/force-graph.min.js"></script>
+<script src="datos.js"></script>
+<script>
+(() => {
+const D = window.GRAFO, COL = D.colores, GOLD = '#d4a017', BG = '#f6f5f2';
+const SENT_COL = ['#d64545', '#b9b9b3', '#3fa66b'], SENT_TXT = ['negativo', 'neutral', 'positivo'];
+const TIPO_TXT = { r: 'retweet', p: 'respuesta', o: 'original', m: 'mención' };
+const METRICAS = {
+  rec:  { label: 'Menciones recibidas', short: 'Recibidas' },
+  hec:  { label: 'Menciones hechas', short: 'Hechas' },
+  gin:  { label: 'Cuentas distintas que la mencionan', short: 'Mencionada por' },
+  gout: { label: 'Cuentas distintas a las que menciona', short: 'Menciona a' },
+  int:  { label: 'Intermediación (puentes)', short: 'Intermediación' },
+  cer:  { label: 'Cercanía (alcanzable por otras)', short: 'Cercanía' },
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u) ? esc(u) : '#';
+const fmt = (n, d = 0) => n.toLocaleString('es-AR', { maximumFractionDigits: d });
+const lid = x => typeof x === 'object' ? x.id : x;
+const norm = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// ---------- datos ----------
+const SCALE = 1500;   // posiciones fijas calculadas en Python (mismo layout del gráfico de NetworkX)
+const nodes = D.nodos.map(n => ({ ...n, _s: norm(n.id + ' ' + n.nombre), x: n.x * SCALE, y: n.y * SCALE, fx: n.x * SCALE, fy: n.y * SCALE }));
+const byId = new Map(nodes.map(n => [n.id, n]));
+const links = D.aristas.map(a => ({ source: a.s, target: a.t, w: a.w, p: a.p }));
+const outAdj = new Map(nodes.map(n => [n.id, []])), inAdj = new Map(nodes.map(n => [n.id, []]));
+links.forEach(l => {
+  outAdj.get(l.source).push({ id: l.target, w: l.w, p: l.p });
+  inAdj.get(l.target).push({ id: l.source, w: l.w, p: l.p });
+});
+const label = n => n.nombre || '@' + n.id;
+const rankOf = {};
+Object.keys(METRICAS).forEach(k => {
+  const r = {}, s = [...nodes].sort((a, b) => b[k] - a[k]);
+  s.forEach((n, i) => { r[n.id] = i && n[k] === s[i - 1][k] ? r[s[i - 1].id] : i + 1; });
+  rankOf[k] = r;
+});
+
+// ---------- estado ----------
+let sizeKey = 'rec', vmax = 1, selected = null, hovered = null, focusSet = null, topSet = new Set();
+let minTotal = 1, onlyCargo = false;
+const hidden = new Set();
+const isVisible = n => !hidden.has(n.sector) && n.rec + n.hec >= minTotal && (!onlyCargo || n.cargo);
+const radius = n => 2 + 11 * Math.sqrt(n[sizeKey] / vmax);
+
+// ---------- grafo ----------
+const Graph = ForceGraph()($('graph'))
+  .backgroundColor(BG)
+  .nodeId('id')
+  .minZoom(0.15).maxZoom(14)
+  .enableNodeDrag(false).cooldownTicks(0)
+  .nodeLabel(n => `<b>${esc(label(n))}</b><br><span style="color:#70707a">@${esc(n.id)} · ${esc(n.sector)}</span>`)
+  .nodeCanvasObject(drawNode)
+  .nodePointerAreaPaint((n, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(n.x, n.y, radius(n) + 2, 0, 7); ctx.fill(); })
+  .onNodeHover(n => { hovered = n ? n.id : null; $('graph').style.cursor = n ? 'pointer' : 'default'; if (!selected) setFocus(hovered); })
+  .onNodeClick(n => select(n.id))
+  .onBackgroundClick(() => select(null))
+  ;
+
+function touches(l) { return focusSet && (lid(l.source) === focusId() || lid(l.target) === focusId()); }
+const focusId = () => selected || hovered;
+function styleLinks() {
+  Graph
+    .linkColor(l => !focusSet ? 'rgba(0,0,0,.11)' : touches(l) ? 'rgba(20,20,25,.55)' : 'rgba(0,0,0,.025)')
+    .linkWidth(l => (touches(l) ? 0.5 : 0.25) + Math.sqrt(l.w) * (touches(l) ? 0.55 : 0.3));
+}
+function setFocus(id) {
+  if (!id) { focusSet = null; topSet = new Set(); styleLinks(); return; }
+  const nb = [...outAdj.get(id), ...inAdj.get(id)];
+  focusSet = new Set([id, ...nb.map(x => x.id)]);
+  topSet = new Set(nb.sort((a, b) => b.w - a.w).slice(0, 10).map(x => x.id));
+  styleLinks();
+}
+
+function drawNode(n, ctx, k) {
+  const r = radius(n), inF = !focusSet || focusSet.has(n.id);
+  ctx.globalAlpha = inF ? 1 : 0.1;
+  let R = r;
+  if (n.cargo) { R = r + 1.3 + r * 0.3; ctx.beginPath(); ctx.arc(n.x, n.y, R, 0, 7); ctx.fillStyle = GOLD; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fillStyle = COL[n.sector] || '#c8c8c8'; ctx.fill();
+  if (n.id === selected) { ctx.beginPath(); ctx.arc(n.x, n.y, R + 1.6 / k, 0, 7); ctx.lineWidth = 1.8 / k; ctx.strokeStyle = '#111'; ctx.stroke(); }
+  const show = n.id === selected || n.id === hovered ||
+    (focusSet ? inF && (topSet.has(n.id) || r * k > 7) : r * k > 9);
+  if (show) {
+    const fs = Math.max(11 / k, 2.5), t = label(n);
+    ctx.font = `${n.id === selected ? 650 : 500} ${fs}px -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3.5 / k; ctx.strokeStyle = BG; ctx.strokeText(t, n.x, n.y + R + 2 / k);
+    ctx.fillStyle = '#1b1b1f'; ctx.fillText(t, n.x, n.y + R + 2 / k);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- filtros ----------
+function applyFilters() {
+  vmax = Math.max(1e-9, ...nodes.filter(isVisible).map(n => n[sizeKey]));
+  const vis = nodes.filter(isVisible), ids = new Set(vis.map(n => n.id));
+  Graph.graphData({ nodes: vis, links: links.filter(l => ids.has(lid(l.source)) && ids.has(lid(l.target))) });
+  $('count').textContent = `Mostrando ${fmt(vis.length)} de ${fmt(nodes.length)} cuentas`;
+  renderChips(); renderRank();
+  if (selected && !ids.has(selected)) select(null);
+}
+function renderChips() {
+  const cnt = {}; nodes.forEach(n => cnt[n.sector] = (cnt[n.sector] || 0) + 1);
+  $('chips').innerHTML = Object.keys(COL).map(s =>
+    `<button class="chip ${hidden.has(s) ? 'off' : ''}" data-s="${esc(s)}"><i style="background:${COL[s]}"></i>${esc(s)} <small>${fmt(cnt[s] || 0)}</small></button>`).join('');
+}
+function renderRank() {
+  $('ranklbl').textContent = 'Más relevantes · ' + METRICAS[sizeKey].short.toLowerCase();
+  const top = nodes.filter(isVisible).sort((a, b) => b[sizeKey] - a[sizeKey]).slice(0, 10);
+  $('rank').innerHTML = top.map((n, i) =>
+    `<button data-id="${esc(n.id)}"><span class="n">${i + 1}</span><i class="dot" style="background:${COL[n.sector]}"></i><span class="nm">${esc(label(n))}</span><span class="v">${fmt(n[sizeKey], sizeKey === 'int' || sizeKey === 'cer' ? 3 : 0)}</span></button>`).join('');
+}
+$('size').innerHTML = Object.entries(METRICAS).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('');
+$('size').onchange = e => { sizeKey = e.target.value; applyFilters(); };
+$('min').oninput = e => { minTotal = +e.target.value; $('minv').textContent = minTotal; applyFilters(); };
+$('cargo').onchange = e => { onlyCargo = e.target.checked; applyFilters(); };
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const s = b.dataset.s; hidden.has(s) ? hidden.delete(s) : hidden.add(s); applyFilters(); };
+$('rank').onclick = e => { const b = e.target.closest('button'); if (b) select(b.dataset.id, true); };
+
+// ---------- búsqueda ----------
+let suggItems = [], suggIdx = -1;
+$('q').oninput = () => {
+  const q = norm($('q').value.trim());
+  suggItems = q ? nodes.filter(n => n._s.includes(q)).sort((a, b) => b.rec - a.rec).slice(0, 8) : [];
+  suggIdx = suggItems.length ? 0 : -1; renderSugg();
+};
+function renderSugg() {
+  const s = $('sugg'); s.style.display = suggItems.length ? 'block' : 'none';
+  s.innerHTML = suggItems.map((n, i) => `<button class="${i === suggIdx ? 'on' : ''}" data-id="${esc(n.id)}"><i class="dot" style="background:${COL[n.sector]}"></i><span class="nm">${esc(label(n))}</span><span style="margin-left:auto;color:#70707a">@${esc(n.id)}</span></button>`).join('');
+}
+$('q').onkeydown = e => {
+  if (e.key === 'ArrowDown') { suggIdx = Math.min(suggIdx + 1, suggItems.length - 1); renderSugg(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { suggIdx = Math.max(suggIdx - 1, 0); renderSugg(); e.preventDefault(); }
+  else if (e.key === 'Enter' && suggItems[suggIdx]) pick(suggItems[suggIdx].id);
+  else if (e.key === 'Escape') { suggItems = []; renderSugg(); }
+};
+$('sugg').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.id); };
+function pick(id) { $('q').value = ''; suggItems = []; renderSugg(); select(id, true); }
+
+// ---------- selección y panel de detalle ----------
+function select(id, zoom) {
+  if (id && !isVisible(byId.get(id))) { hidden.clear(); minTotal = 1; onlyCargo = false; $('min').value = 1; $('minv').textContent = 1; $('cargo').checked = false; applyFilters(); }
+  selected = id; setFocus(id || hovered);
+  $('right').classList.toggle('open', !!id);
+  history.replaceState(null, '', id ? '#' + encodeURIComponent(id) : location.pathname + location.search);
+  if (!id) return;
+  renderDetail(byId.get(id), 'in');
+  if (zoom) { const n = byId.get(id); Graph.centerAt(n.x, n.y, 700); Graph.zoom(Math.max(Graph.zoom(), 2.6), 700); }
+}
+let tab = 'in', showAll = false;
+function renderDetail(n, which) {
+  tab = which; showAll = false;
+  const stat = (k, v, d) => `<div class="stat"><b>${fmt(v, d || 0)}</b><span>${METRICAS[k].short}</span><em>#${fmt(rankOf[k][n.id])} de ${fmt(nodes.length)}</em></div>`;
+  const tot = n.sent[0] + n.sent[1] + n.sent[2];
+  const sentHtml = tot
+    ? `<div class="sec"><span class="lbl">Tono de sus ${fmt(tot)} publicaciones</span><div class="bar">${n.sent.map((v, i) => `<span style="width:${v / tot * 100}%;background:${SENT_COL[i]}"></span>`).join('')}</div>
+       <div class="legend">${n.sent.map((v, i) => `${SENT_TXT[i]} ${Math.round(v / tot * 100)}%`).join(' · ')}</div></div>`
+    : `<div class="sec legend">Esta cuenta no publica en el dataset: solo aparece mencionada.</div>`;
+  $('detail').dataset.id = n.id;
+  $('detail').innerHTML = `
+    <div class="name">${esc(label(n))}</div>
+    <a class="handle" href="https://x.com/${encodeURIComponent(n.id)}" target="_blank" rel="noopener noreferrer">@${esc(n.id)} ↗</a>
+    <div class="badges"><span class="badge"><i class="dot" style="background:${COL[n.sector]}"></i>${esc(n.sector)}</span>${n.cargo ? '<span class="badge gold"><span class="ring" style="width:10px;height:10px;border-width:2px"></span>Político / con cargo</span>' : ''}</div>
+    <div class="stats">${stat('rec', n.rec)}${stat('hec', n.hec)}${stat('gin', n.gin)}${stat('gout', n.gout)}${stat('int', n.int, 4)}${stat('cer', n.cer, 4)}</div>
+    ${sentHtml}
+    <div class="sec"><div class="tabs" id="tabs"><button data-t="in" class="${which === 'in' ? 'on' : ''}">La mencionan (${n.gin})</button><button data-t="out" class="${which === 'out' ? 'on' : ''}">Menciona a (${n.gout})</button></div><div id="nbs"></div></div>`;
+  renderNbs(n);
+}
+function renderNbs(n) {
+  const list = [...(tab === 'in' ? inAdj : outAdj).get(n.id)].sort((a, b) => b.w - a.w);
+  const shown = showAll ? list : list.slice(0, 20), wmax = list.length ? list[0].w : 1;
+  $('nbs').innerHTML = (list.length ? shown.map((x, i) => {
+    const m = byId.get(x.id), posts = x.p.slice(0, 12);
+    return `<div class="nb"><div class="top"><button class="go" data-id="${esc(m.id)}"><i class="dot" style="background:${COL[m.sector]}"></i><span class="nm">${esc(label(m))}</span></button>
+      <div style="width:46px"><div class="wbar" style="width:${Math.max(8, x.w / wmax * 100)}%"></div></div><span class="w">${x.w}</span><button class="ex" data-ex="${i}">posts</button></div>
+      <div class="posts" id="px${i}">${posts.map(p => `<a href="${safeUrl(p[0])}" target="_blank" rel="noopener noreferrer"><i class="dot" style="background:${SENT_COL[p[2]]}" title="${SENT_TXT[p[2]]}"></i><span class="t">${TIPO_TXT[p[1]]}</span><span>ver en X ↗</span></a>`).join('')}${x.p.length > 12 ? `<div class="legend">+ ${x.p.length - 12} más</div>` : ''}</div></div>`;
+  }).join('') : '<div class="legend">Sin vínculos.</div>') +
+    (list.length > 20 ? `<button class="more" id="more">${showAll ? 'Ver menos' : `Ver las ${list.length}`}</button>` : '');
+}
+$('detail').onclick = e => {
+  const id = $('detail').dataset.id, n = byId.get(id);
+  const t = e.target.closest('[data-t]'), g = e.target.closest('.go'), x = e.target.closest('[data-ex]');
+  if (t) renderDetail(n, t.dataset.t);
+  else if (g) select(g.dataset.id, true);
+  else if (x) $('px' + x.dataset.ex).classList.toggle('open');
+  else if (e.target.id === 'more') { showAll = !showAll; renderNbs(n); }
+};
+$('close').onclick = () => select(null);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement !== $('q')) select(null); });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) { suggItems = []; renderSugg(); } });
+window.addEventListener('resize', () => Graph.width(innerWidth).height(innerHeight));
+
+// encuadra el núcleo del grafo (percentil 2-98: ignora los satélites lejanos) en el espacio libre entre los paneles
+function fitView(ms) {
+  const vis = Graph.graphData().nodes.filter(n => Math.hypot(n.x, n.y) < 1.15 * SCALE), q = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+  const xs = vis.map(n => n.x).sort((a, b) => a - b), ys = vis.map(n => n.y).sort((a, b) => a - b);
+  const x0 = q(xs, .02), x1 = q(xs, .98), y0 = q(ys, .02), y1 = q(ys, .98);
+  const k = Math.min((innerWidth - 380) / (x1 - x0 || 1), (innerHeight - 90) / (y1 - y0 || 1));
+  Graph.zoom(k, ms); Graph.centerAt((x0 + x1) / 2 - 160 / k, (y0 + y1) / 2, ms);
+}
+styleLinks(); applyFilters();
+setTimeout(() => {
+  fitView(0);
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (byId.has(h)) setTimeout(() => select(h, true), 200);
+}, 300);
+})();
+</script>
+</body>
+</html>
