@@ -55,6 +55,7 @@ sector = {
     "rtigremoreno": "Jaldistas",
     "carlosnajarok": "Jaldistas",
     "gobiernotucuman": "Jaldistas",
+    "LeoVildoza": "Jaldistas",
     # Manzuristas
     "juanmanzurok": "Manzuristas",
     "pyedlin": "Manzuristas",
@@ -124,6 +125,16 @@ clasificadas = {
     "canichesmanzur": "Peronismo (apoyo)",
     "gabygonzaveron": "Peronismo (apoyo)",
     "jardinperonista": "Peronismo (apoyo)",
+    "kukaniera": "Peronismo (apoyo)",
+    "_castalan": "Peronismo (apoyo)",
+    "_beatriz_medina": "Peronismo (apoyo)",
+    "TamberoDTrancas": "Peronismo (apoyo)",
+    "juarezleonor53": "Peronismo (apoyo)",
+    "evitatucumana": "Peronismo (apoyo)",
+    "muypolitizhada": "Peronismo (apoyo)",
+    "jaldoricotero": "Peronismo (apoyo)",
+    "Tucu_Peronista": "Peronismo (apoyo)",
+    "fabriciomolinaf": "Peronismo (apoyo)",
     # LLA (apoyo): militantes / bots / apoyadores de LLA
     "rickgraciebjj": "LLA (apoyo)",
     "malevo97": "LLA (apoyo)",
@@ -167,6 +178,9 @@ clasificadas = {
     "nuevoimperioarg": "LLA (apoyo)",
     "arielreyna1971": "LLA (apoyo)",
     "pablozmr": "LLA (apoyo)",
+    "jorgevictorwest": "LLA (apoyo)",
+    "NormaS36736": "LLA (apoyo)",
+    "drz073": "LLA (apoyo)",
     "lukasmartin81": "LLA (apoyo)",
     # Medios: medios de comunicación y periodistas
     "elsiglotucuman": "Medios",
@@ -176,6 +190,9 @@ clasificadas = {
     "radiotucuman971": "Medios",
     "roquegaleano": "Medios",
     "nortemultimedio": "Medios",
+    "rearteramiro": "Medios",
+    "MarceAlcortaok": "Medios"
+
 }
 
 colores = {
