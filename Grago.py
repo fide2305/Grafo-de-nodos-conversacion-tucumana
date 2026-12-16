@@ -55,7 +55,7 @@ sector = {
     "rtigremoreno": "Jaldistas",
     "carlosnajarok": "Jaldistas",
     "gobiernotucuman": "Jaldistas",
-    "LeoVildoza": "Jaldistas",
+    "leovildoza": "Jaldistas",
     # Manzuristas
     "juanmanzurok": "Manzuristas",
     "pyedlin": "Manzuristas",
@@ -90,6 +90,10 @@ sector = {
 # Las que tenían '-' o quedaron vacías siguen como 'Otros' (neutras).
 clasificadas = {
     # Peronismo (apoyo): militantes / bots / apoyadores del peronismo
+    "tucumanismo": "Peronismo (apoyo)",
+    "ejaldodeperon": "Peronismo (apoyo)",
+    "changuitotuc": "Peronismo (apoyo)",
+    "jaldo2027": "Peronismo (apoyo)",
     "digitaltuc": "Peronismo (apoyo)",
     "esecabello": "Peronismo (apoyo)",
     "tucumanalerta": "Peronismo (apoyo)",
@@ -128,7 +132,7 @@ clasificadas = {
     "kukaniera": "Peronismo (apoyo)",
     "_castalan": "Peronismo (apoyo)",
     "_beatriz_medina": "Peronismo (apoyo)",
-    "TamberoDTrancas": "Peronismo (apoyo)",
+    "tamberodtrancas": "Peronismo (apoyo)",
     "juarezleonor53": "Peronismo (apoyo)",
     "evitatucumana": "Peronismo (apoyo)",
     "muypolitizhada": "Peronismo (apoyo)",
@@ -179,9 +183,10 @@ clasificadas = {
     "arielreyna1971": "LLA (apoyo)",
     "pablozmr": "LLA (apoyo)",
     "jorgevictorwest": "LLA (apoyo)",
-    "NormaS36736": "LLA (apoyo)",
+    "normaS36736": "LLA (apoyo)",
     "drz073": "LLA (apoyo)",
     "lukasmartin81": "LLA (apoyo)",
+    "tucxderecha" : "LLA (apoyo)",
     # Medios: medios de comunicación y periodistas
     "elsiglotucuman": "Medios",
     "desalienado": "Medios",
@@ -191,7 +196,9 @@ clasificadas = {
     "roquegaleano": "Medios",
     "nortemultimedio": "Medios",
     "rearteramiro": "Medios",
-    "MarceAlcortaok": "Medios"
+    "marcealcortaok": "Medios",
+    "elavisperook": "Medios",
+    "contextocomar": "Medios"
 
 }
 
