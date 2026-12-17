@@ -1,102 +1,133 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-AR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conversación política · Tucumán</title>
+<title>Grafo de nodos de la conversación tucumana</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
+  @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
+  /* Identidad Hegemón (valores tomados de hegemon.com.ar) */
   :root {
-    --bg: #f6f5f2; --ink: #1b1b1f; --muted: #70707a; --line: rgba(0,0,0,.08);
-    --card: rgba(255,255,255,.93); --gold: #d4a017;
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
+    /* versión clara: tipografías, etiquetas y verde de Hegemón sobre el fondo claro original */
+    --bg: #f6f5f2; --bg-2: #ffffff; --s1: #f1f1ee; --s2: #ebebe7; --s3: #e2e2dd;
+    --line: rgba(0,0,0,.08); --ink: #1b1b1f; --ink-2: #3d3d44; --ink-3: #70707a; --ink-4: #a3a3aa;
+    --g: #13603a; --g-bright: #00ff66; --g-ink: #0a0a0a; --gold: #d4a017;
+    --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--font); overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--font);
+               font-feature-settings: "cv11", "ss01", "ss03"; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  ::selection { background: var(--g-bright); color: var(--g-ink); }
+  :focus-visible { outline: 2px solid var(--g); outline-offset: 2px; border-radius: 4px; }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
   #graph { position: fixed; inset: 0; }
-  .card { position: fixed; background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-          border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+  .card { position: fixed; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+  .scroll { overflow-y: auto; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
+  /* etiquetas de sección, como los "eyebrow" del sitio */
+  .lbl, .sec > label:not(.check):not(.switch) { display: block; font: 400 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
   /* ---------- panel izquierdo ---------- */
   #left { top: 16px; left: 16px; width: 320px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
-  #left .head { padding: 16px 16px 12px; }
-  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
-  .sub { color: var(--muted); margin-top: 2px; font-size: 12px; }
-  .search { position: relative; margin-top: 12px; }
-  .search input { width: 100%; padding: 10px 12px 10px 34px; border: 1px solid var(--line); border-radius: 10px; font: inherit;
-                  background: #fff; outline: none; transition: border-color .15s, box-shadow .15s; }
-  .search input:focus { border-color: #9aa4b8; box-shadow: 0 0 0 3px rgba(31,79,209,.12); }
-  .search svg { position: absolute; left: 11px; top: 11px; width: 15px; height: 15px; color: var(--muted); }
-  #sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid var(--line); border-radius: 10px;
-          box-shadow: 0 12px 30px rgba(0,0,0,.12); overflow: hidden; z-index: 5; display: none; }
-  #sugg button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; }
-  #sugg button:hover, #sugg button.on { background: #f1f1ee; }
-  .scroll { overflow-y: auto; padding: 0 16px 16px; }
-  .sec { margin-top: 14px; }
-  .sec > label:not(.check), .sec > .lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
-  select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
-  input[type=range] { width: 100%; accent-color: #444; }
+  #left .head { padding: 16px 16px 14px; }
+  .logo { display: inline-block; margin-bottom: 14px; }
+  .logo img { height: 15px; width: auto; display: block; }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  .search { position: relative; margin-top: 14px; }
+  .search input { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink);
+                  background: var(--s1); outline: none; transition: border-color .15s; }
+  .search input::placeholder { color: var(--ink-3); }
+  .search input:focus { border-color: var(--g); }
+  .search svg { position: absolute; left: 11px; top: 11px; width: 15px; height: 15px; color: var(--ink-3); }
+  #sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--s1); border: 1px solid var(--line); border-radius: 8px;
+          overflow: hidden; z-index: 5; display: none; }
+  #sugg button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; text-align: left; }
+  #sugg button:hover, #sugg button.on { background: var(--s3); }
+  .sec { margin-top: 18px; }
+  select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--s1); color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--g); }
   .row { display: flex; justify-content: space-between; align-items: center; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border: 1px solid var(--line); border-radius: 999px;
-          background: #fff; cursor: pointer; font: inherit; transition: opacity .15s, background .15s; }
-  .chip:hover { background: #f1f1ee; }
-  .chip.off { opacity: .4; }
-  .chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-  .chip small { color: var(--muted); }
-  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px; }
-  .ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--gold); background: #fff; display: inline-block; flex: none; }
-  .rank button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px);
-                 border: 0; background: none; border-radius: 8px; cursor: pointer; font: inherit; text-align: left; }
-  .rank button:hover { background: #f1f1ee; }
-  .rank .n { color: var(--muted); width: 16px; text-align: right; font-variant-numeric: tabular-nums; }
-  .rank .v { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row .lbl { margin: 0; }
+  .row b { font: 500 12px var(--mono); color: var(--ink); }
+  /* categorías: lista vertical simple */
+  .cat { display: grid; grid-template-columns: 14px 9px 1fr auto; align-items: center; gap: 9px; padding: 5px 0; cursor: pointer; }
+  .cat input { accent-color: var(--g); margin: 0; width: 14px; height: 14px; cursor: pointer; }
+  .cat .nm2 { color: var(--ink); }
+  .cat.off .nm2, .cat.off .dot { opacity: .45; }
+  .cat small { color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+  .check { display: flex; align-items: center; gap: 9px; cursor: pointer; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .check input { accent-color: var(--g); margin: 0; width: 14px; height: 14px; cursor: pointer; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; color: var(--ink-2); }
+  .switch input { appearance: none; width: 28px; height: 16px; border-radius: 8px; background: var(--s3); position: relative; margin: 0; cursor: pointer; flex: none; transition: background .15s; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-3); transition: transform .15s, background .15s; }
+  .switch input:checked { background: var(--g); }
+  .switch input:checked::after { transform: translateX(12px); background: #fff; }
+  .ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--gold); background: transparent; display: inline-block; flex: none; }
+  /* ranking numerado: 01, 02, 03… */
+  .rank button { display: grid; grid-template-columns: 22px 9px minmax(0,1fr) auto; align-items: center; gap: 8px; width: calc(100% + 16px);
+                 margin: 0 -8px; padding: 6px 8px; border-radius: 6px; text-align: left; }
+  .rank button:hover { background: var(--s1); }
+  .rank .n { font: 400 12px var(--mono); color: var(--g); }
+  .rank .who { display: flex; flex-direction: column; min-width: 0; }
+  .rank .nm { line-height: 17px; color: var(--ink); }
+  .rank .at { font-size: 11px; line-height: 14px; min-height: 14px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank .v { color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .foot { padding: 10px 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12px; }
+  .foot:empty { display: none; }
   /* ---------- panel derecho ---------- */
-  #right { top: 16px; right: 16px; width: 380px; max-height: calc(100vh - 32px); display: none; flex-direction: column; }
+  #right { top: 16px; right: 16px; width: 380px; max-height: calc(100vh - 64px); display: none; flex-direction: column; }
   #right.open { display: flex; }
   #right .scroll { padding-top: 16px; }
-  .x { position: absolute; top: 10px; right: 10px; border: 0; background: #efefec; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px; color: var(--muted); }
-  .x:hover { background: #e4e4df; }
-  .name { font-size: 18px; font-weight: 650; letter-spacing: -.01em; padding-right: 30px; word-break: break-word; }
-  .handle { color: var(--muted); text-decoration: none; }
+  .x { position: absolute; top: 10px; right: 10px; background: var(--s1); width: 28px; height: 28px; border-radius: 6px; font-size: 13px; color: var(--ink-3); }
+  .x:hover { background: var(--s3); color: var(--ink); }
+  .name { font-size: 18px; font-weight: 600; letter-spacing: -.02em; padding-right: 34px; word-break: break-word; }
+  .handle { color: var(--ink-3); text-decoration: none; }
   .handle:hover { color: var(--ink); text-decoration: underline; }
   .badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
-  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #efefec; font-size: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; background: var(--s1); color: var(--ink-2); font-size: 12px; }
   .badge.gold { background: #fbf1d3; color: #7a5a00; }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stat { background: #f4f4f1; border-radius: 12px; padding: 10px 12px; }
-  .stat b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  .stat span { color: var(--muted); font-size: 11.5px; }
-  .stat em { display: block; font-style: normal; color: var(--muted); font-size: 11px; margin-top: 1px; }
-  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #e8e8e4; margin: 4px 0 6px; }
-  .legend { color: var(--muted); font-size: 11.5px; }
-  .tabs { display: flex; gap: 4px; background: #efefec; border-radius: 10px; padding: 3px; margin-bottom: 8px; }
-  .tabs button { flex: 1; padding: 6px 8px; border: 0; background: none; border-radius: 8px; cursor: pointer; font: inherit; color: var(--muted); }
-  .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
+  .stat { background: var(--s1); border-radius: 8px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--ink-3); font-size: 11.5px; }
+  .stat em { display: block; font-style: normal; color: var(--ink-4); font-size: 11px; margin-top: 1px; }
+  .bar { display: flex; height: 8px; border-radius: 3px; overflow: hidden; background: var(--s3); margin: 4px 0 6px; }
+  .legend { color: var(--ink-3); font-size: 11.5px; }
+  .tabs { display: flex; gap: 4px; background: var(--s1); border-radius: 8px; padding: 3px; margin-bottom: 8px; }
+  .tabs button { flex: 1; padding: 6px 8px; border-radius: 6px; color: var(--ink-3); }
+  .tabs button.on { background: var(--s3); color: var(--ink); font-weight: 500; }
   .nb { border-bottom: 1px solid var(--line); }
   .nb:last-child { border-bottom: 0; }
   .nb .top { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
-  .nb .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; font: inherit; text-align: left; padding: 0; }
+  .nb .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
   .nb .go:hover .nm { text-decoration: underline; }
   .w { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 22px; text-align: right; }
-  .wbar { height: 3px; border-radius: 2px; background: #cfcfca; }
-  .ex { border: 0; background: #efefec; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; cursor: pointer; color: var(--muted); }
-  .ex:hover { background: #e4e4df; }
+  .wbar { height: 3px; border-radius: 2px; background: var(--ink-4); }
+  .ex { background: var(--s2); border-radius: 6px; padding: 2px 8px; font: 400 10.5px var(--mono); color: var(--ink-3); }
+  .ex:hover { background: var(--s3); color: var(--ink); }
   .posts { padding: 0 0 8px 17px; display: none; }
   .posts.open { display: block; }
   .posts a { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--ink); text-decoration: none; font-size: 12px; }
   .posts a:hover { text-decoration: underline; }
-  .posts .t { color: var(--muted); width: 66px; }
-  .more { margin-top: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; padding: 4px 0; }
+  .posts .t { color: var(--ink-3); width: 66px; }
+  .more { margin-top: 6px; color: var(--ink-3); padding: 4px 0; }
   .more:hover { color: var(--ink); }
-  #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--muted); font-size: 12px; background: var(--card);
-          border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; pointer-events: none; white-space: nowrap; }
-  .graph-tooltip { background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line); border-radius: 10px !important;
-                   box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px 10px !important; font: 12px/1.4 var(--font) !important; }
+  /* ayuda "?" */
+  #help { position: fixed; right: 16px; bottom: 16px; z-index: 10; }
+  #help > button { width: 28px; height: 28px; border-radius: 6px; background: var(--s1); border: 1px solid var(--line); color: var(--ink-2); font: 500 13px var(--mono); }
+  #help > button:hover { background: var(--s3); color: var(--ink); }
+  #help .tip { position: absolute; right: 0; bottom: 36px; width: 270px; display: none; background: var(--s1); border: 1px solid var(--line);
+               border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+  #help:hover .tip, #help:focus-within .tip { display: block; }
+  .graph-tooltip { background: var(--s1) !important; color: var(--ink) !important; border: 1px solid var(--line); border-radius: 8px !important;
+                   padding: 6px 10px !important; font: 12px/1.4 var(--font) !important; }
   @media (max-width: 900px) {
     #left { width: calc(100vw - 32px); max-height: 42vh; }
     #right { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-height: 52vh; }
-    #hint { display: none; }
+    #help { display: none; }
   }
 </style>
 </head>
@@ -105,26 +136,30 @@
 
 <aside class="card" id="left">
   <div class="head">
-    <h1>Conversación política · Tucumán</h1>
-    <div class="sub" id="count"></div>
+    <a class="logo" href="https://hegemon.com.ar/" target="_blank" rel="noopener noreferrer" title="Hegemón"><img src="hegemon-logo.svg" alt="Hegemón"></a>
+    <h1>Grafo de nodos de la conversación tucumana</h1>
     <div class="search">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
-      <input id="q" type="search" placeholder="Buscar cuenta o nombre…" autocomplete="off" spellcheck="false">
+      <input id="q" type="search" placeholder="Buscar cuenta" autocomplete="off" spellcheck="false">
       <div id="sugg"></div>
     </div>
   </div>
   <div class="scroll">
     <div class="sec">
-      <label for="size">Tamaño de los nodos según</label>
+      <label for="size">// Tamaño de los nodos según</label>
       <select id="size"></select>
     </div>
     <div class="sec">
-      <div class="row"><span class="lbl" style="margin:0">Mínimo de menciones</span><b id="minv">1</b></div>
+      <div class="row"><span class="lbl">// Mínimo de menciones</span><b id="minv">1</b></div>
       <input id="min" type="range" min="1" max="30" value="1">
     </div>
     <div class="sec">
-      <span class="lbl">Espacios (click para ocultar)</span>
-      <div class="chips" id="chips"></div>
+      <span class="lbl">// Aristas</span>
+      <label class="switch">Color de la cuenta que menciona<input type="checkbox" id="lcolor"></label>
+    </div>
+    <div class="sec">
+      <span class="lbl">// Categorías</span>
+      <div id="chips"></div>
       <label class="check"><input type="checkbox" id="cargo"><span class="ring"></span>Solo políticos / con cargo</label>
     </div>
     <div class="sec rank">
@@ -132,6 +167,7 @@
       <div id="rank"></div>
     </div>
   </div>
+  <div class="foot" id="count"></div>
 </aside>
 
 <aside class="card" id="right">
@@ -139,15 +175,21 @@
   <div class="scroll" id="detail"></div>
 </aside>
 
-<div id="hint">Scroll para zoom · arrastrá el fondo para moverte · click en una cuenta para investigarla</div>
+<div id="help">
+  <button type="button" aria-label="Ayuda">?</button>
+  <div class="tip" role="tooltip">Rueda del mouse: acercar y alejar<br>Arrastrá el fondo para moverte<br>Hacé clic en una cuenta para ver el detalle</div>
+</div>
 
 <script src="lib/force-graph.min.js"></script>
 <script src="datos.js"></script>
 <script>
 (() => {
-const D = window.GRAFO, COL = D.colores, GOLD = '#d4a017', BG = '#f6f5f2';
+const D = window.GRAFO, GOLD = '#d4a017', BG = '#f6f5f2', INK = '#1b1b1f';
+// colores de categoría: los originales de datos.js
+const HEX = { ...D.colores }, COL = HEX;
+const rgba = (h, a) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`;
 const SENT_COL = ['#d64545', '#b9b9b3', '#3fa66b'], SENT_TXT = ['negativo', 'neutral', 'positivo'];
-const TIPO_TXT = { r: 'retweet', p: 'respuesta', o: 'original', m: 'mención' };
+const TIPO_TXT = { r: 'retuit', p: 'respuesta', o: 'original', m: 'mención' };
 const METRICAS = {
   rec:  { label: 'Menciones recibidas', short: 'Recibidas' },
   hec:  { label: 'Menciones hechas', short: 'Hechas' },
@@ -204,10 +246,20 @@ const Graph = ForceGraph()($('graph'))
 
 function touches(l) { return focusSet && (lid(l.source) === focusId() || lid(l.target) === focusId()); }
 const focusId = () => selected || hovered;
+// aristas: grises con opacidad que sube con el peso, o del color de la cuenta de origen
+const WMAX = Math.max(2, ...links.map(l => l.w));
+const baseAlpha = w => 0.08 + 0.10 * Math.min(1, Math.log(w) / Math.log(WMAX));   // fondo claro: 0.08 a 0.18
+let linkByOrigin = false;
+const srcHex = l => HEX[(typeof l.source === 'object' ? l.source : byId.get(l.source)).sector] || HEX.Otros;
 function styleLinks() {
   Graph
-    .linkColor(l => !focusSet ? 'rgba(0,0,0,.11)' : touches(l) ? 'rgba(20,20,25,.55)' : 'rgba(0,0,0,.025)')
-    .linkWidth(l => (touches(l) ? 0.5 : 0.25) + Math.sqrt(l.w) * (touches(l) ? 0.55 : 0.3));
+    .linkColor(l => {
+      const t = touches(l), hex = linkByOrigin ? srcHex(l) : '#000000';
+      let a = linkByOrigin ? 0.14 : baseAlpha(l.w);
+      if (focusSet) a = t ? 0.5 : a * 0.15;           // con foco: el resto queda al 15 %
+      return rgba(hex, a);
+    })
+    .linkWidth(l => (touches(l) ? 0.4 : 0.15) + Math.sqrt(l.w) * (touches(l) ? 0.4 : 0.15));
 }
 function setFocus(id) {
   if (!id) { focusSet = null; topSet = new Set(); styleLinks(); return; }
@@ -217,21 +269,38 @@ function setFocus(id) {
   styleLinks();
 }
 
+// ícono de bot (cabeza con antena y ojos) para @grok, dibujado sobre el nodo
+function drawBot(ctx, x, y, r) {
+  const u = r / 10;
+  ctx.save(); ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineCap = 'round';
+  ctx.lineWidth = 1.2 * u; ctx.beginPath(); ctx.moveTo(x, y - 6 * u); ctx.lineTo(x, y - 3.6 * u); ctx.stroke();   // antena
+  ctx.beginPath(); ctx.arc(x, y - 6.6 * u, 1.2 * u, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x - 5.4 * u, y - 3.6 * u, 10.8 * u, 8.4 * u, 2.2 * u); ctx.fill();               // cabeza
+  ctx.fillStyle = HEX.Otros;
+  ctx.beginPath(); ctx.arc(x - 2.1 * u, y - 0.2 * u, 1.25 * u, 0, 7); ctx.arc(x + 2.1 * u, y - 0.2 * u, 1.25 * u, 0, 7); ctx.fill(); // ojos
+  ctx.fillRect(x - 2.2 * u, y + 2.3 * u, 4.4 * u, 0.9 * u);                                                       // boca
+  ctx.restore();
+}
 function drawNode(n, ctx, k) {
   const r = radius(n), inF = !focusSet || focusSet.has(n.id);
-  ctx.globalAlpha = inF ? 1 : 0.1;
+  ctx.globalAlpha = inF ? 1 : 0.15;
   let R = r;
-  if (n.cargo) { R = r + 1.3 + r * 0.3; ctx.beginPath(); ctx.arc(n.x, n.y, R, 0, 7); ctx.fillStyle = GOLD; ctx.fill(); }
-  ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fillStyle = COL[n.sector] || '#c8c8c8'; ctx.fill();
-  if (n.id === selected) { ctx.beginPath(); ctx.arc(n.x, n.y, R + 1.6 / k, 0, 7); ctx.lineWidth = 1.8 / k; ctx.strokeStyle = '#111'; ctx.stroke(); }
+  const edge = () => { ctx.lineWidth = 1 / k; ctx.strokeStyle = BG; ctx.stroke(); };  // borde de 1 px del color del fondo
+  if (n.cargo) {
+    R = r + 1.3 + r * 0.3;
+    ctx.beginPath(); ctx.arc(n.x, n.y, R, 0, 7); ctx.fillStyle = GOLD; ctx.fill(); edge();
+  }
+  ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fillStyle = COL[n.sector] || COL.Otros; ctx.fill(); edge();
+  if (n.id === 'grok') drawBot(ctx, n.x, n.y, r);
+  if (n.id === selected) { ctx.beginPath(); ctx.arc(n.x, n.y, R + 1.6 / k, 0, 7); ctx.lineWidth = 1.8 / k; ctx.strokeStyle = INK; ctx.stroke(); }
   const show = n.id === selected || n.id === hovered ||
     (focusSet ? inF && (topSet.has(n.id) || r * k > 7) : r * k > 9);
   if (show) {
     const fs = Math.max(11 / k, 2.5), t = label(n);
-    ctx.font = `${n.id === selected ? 650 : 500} ${fs}px -apple-system, "Segoe UI", sans-serif`;
+    ctx.font = `${n.id === selected ? 650 : 500} ${fs}px Inter, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.lineJoin = 'round'; ctx.lineWidth = 3.5 / k; ctx.strokeStyle = BG; ctx.strokeText(t, n.x, n.y + R + 2 / k);
-    ctx.fillStyle = '#1b1b1f'; ctx.fillText(t, n.x, n.y + R + 2 / k);
+    ctx.fillStyle = INK; ctx.fillText(t, n.x, n.y + R + 2 / k);
   }
   ctx.globalAlpha = 1;
 }
@@ -241,26 +310,30 @@ function applyFilters() {
   vmax = Math.max(1e-9, ...nodes.filter(isVisible).map(n => n[sizeKey]));
   const vis = nodes.filter(isVisible), ids = new Set(vis.map(n => n.id));
   Graph.graphData({ nodes: vis, links: links.filter(l => ids.has(lid(l.source)) && ids.has(lid(l.target))) });
-  $('count').textContent = `Mostrando ${fmt(vis.length)} de ${fmt(nodes.length)} cuentas`;
+  $('count').textContent = hidden.size || minTotal > 1 || onlyCargo ? `${fmt(vis.length)} ${vis.length === 1 ? 'cuenta visible' : 'cuentas visibles'}` : '';
   renderChips(); renderRank();
   if (selected && !ids.has(selected)) select(null);
 }
 function renderChips() {
   const cnt = {}; nodes.forEach(n => cnt[n.sector] = (cnt[n.sector] || 0) + 1);
   $('chips').innerHTML = Object.keys(COL).map(s =>
-    `<button class="chip ${hidden.has(s) ? 'off' : ''}" data-s="${esc(s)}"><i style="background:${COL[s]}"></i>${esc(s)} <small>${fmt(cnt[s] || 0)}</small></button>`).join('');
+    `<label class="cat ${hidden.has(s) ? 'off' : ''}" data-s="${esc(s)}"><input type="checkbox" ${hidden.has(s) ? '' : 'checked'}><i class="dot" style="background:${COL[s]}"></i><span class="nm2">${esc(s)}</span><small>${fmt(cnt[s] || 0)}</small></label>`).join('');
 }
 function renderRank() {
-  $('ranklbl').textContent = 'Más relevantes · ' + METRICAS[sizeKey].short.toLowerCase();
+  $('ranklbl').textContent = '// ' + (sizeKey === 'rec' ? 'Más mencionadas' : 'Más relevantes · ' + METRICAS[sizeKey].short.toLowerCase());
   const top = nodes.filter(isVisible).sort((a, b) => b[sizeKey] - a[sizeKey]).slice(0, 10);
-  $('rank').innerHTML = top.map((n, i) =>
-    `<button data-id="${esc(n.id)}"><span class="n">${i + 1}</span><i class="dot" style="background:${COL[n.sector]}"></i><span class="nm">${esc(label(n))}</span><span class="v">${fmt(n[sizeKey], sizeKey === 'int' || sizeKey === 'cer' ? 3 : 0)}</span></button>`).join('');
+  // dos líneas: nombre en X arriba y @handle abajo; si no hay nombre, el @handle va arriba y la de abajo queda vacía
+  $('rank').innerHTML = top.map((n, i) => {
+    const [l1, l2] = n.nombre ? [n.nombre, '@' + n.id] : ['@' + n.id, ''];
+    return `<button data-id="${esc(n.id)}"><span class="n">${String(i + 1).padStart(2, '0')}</span><i class="dot" style="background:${COL[n.sector]}"></i><span class="who"><span class="nm">${esc(l1)}</span><span class="at">${esc(l2)}</span></span><span class="v">${fmt(n[sizeKey], sizeKey === 'int' || sizeKey === 'cer' ? 3 : 0)}</span></button>`;
+  }).join('');
 }
 $('size').innerHTML = Object.entries(METRICAS).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('');
 $('size').onchange = e => { sizeKey = e.target.value; applyFilters(); };
 $('min').oninput = e => { minTotal = +e.target.value; $('minv').textContent = minTotal; applyFilters(); };
+$('lcolor').onchange = e => { linkByOrigin = e.target.checked; styleLinks(); };
 $('cargo').onchange = e => { onlyCargo = e.target.checked; applyFilters(); };
-$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const s = b.dataset.s; hidden.has(s) ? hidden.delete(s) : hidden.add(s); applyFilters(); };
+$('chips').onchange = e => { const l = e.target.closest('.cat'); if (!l) return; const s = l.dataset.s; e.target.checked ? hidden.delete(s) : hidden.add(s); applyFilters(); };
 $('rank').onclick = e => { const b = e.target.closest('button'); if (b) select(b.dataset.id, true); };
 
 // ---------- búsqueda ----------
@@ -299,9 +372,9 @@ function renderDetail(n, which) {
   const stat = (k, v, d) => `<div class="stat"><b>${fmt(v, d || 0)}</b><span>${METRICAS[k].short}</span><em>#${fmt(rankOf[k][n.id])} de ${fmt(nodes.length)}</em></div>`;
   const tot = n.sent[0] + n.sent[1] + n.sent[2];
   const sentHtml = tot
-    ? `<div class="sec"><span class="lbl">Tono de sus ${fmt(tot)} publicaciones</span><div class="bar">${n.sent.map((v, i) => `<span style="width:${v / tot * 100}%;background:${SENT_COL[i]}"></span>`).join('')}</div>
+    ? `<div class="sec"><span class="lbl">// Tono de sus ${fmt(tot)} publicaciones</span><div class="bar">${n.sent.map((v, i) => `<span style="width:${v / tot * 100}%;background:${SENT_COL[i]}"></span>`).join('')}</div>
        <div class="legend">${n.sent.map((v, i) => `${SENT_TXT[i]} ${Math.round(v / tot * 100)}%`).join(' · ')}</div></div>`
-    : `<div class="sec legend">Esta cuenta no publica en el dataset: solo aparece mencionada.</div>`;
+    : `<div class="sec legend">Esta cuenta no publica en los datos: solo aparece mencionada.</div>`;
   $('detail').dataset.id = n.id;
   $('detail').innerHTML = `
     <div class="name">${esc(label(n))}</div>
@@ -318,7 +391,7 @@ function renderNbs(n) {
   $('nbs').innerHTML = (list.length ? shown.map((x, i) => {
     const m = byId.get(x.id), posts = x.p.slice(0, 12);
     return `<div class="nb"><div class="top"><button class="go" data-id="${esc(m.id)}"><i class="dot" style="background:${COL[m.sector]}"></i><span class="nm">${esc(label(m))}</span></button>
-      <div style="width:46px"><div class="wbar" style="width:${Math.max(8, x.w / wmax * 100)}%"></div></div><span class="w">${x.w}</span><button class="ex" data-ex="${i}">posts</button></div>
+      <div style="width:46px"><div class="wbar" style="width:${Math.max(8, x.w / wmax * 100)}%"></div></div><span class="w">${x.w}</span><button class="ex" data-ex="${i}">publicaciones</button></div>
       <div class="posts" id="px${i}">${posts.map(p => `<a href="${safeUrl(p[0])}" target="_blank" rel="noopener noreferrer"><i class="dot" style="background:${SENT_COL[p[2]]}" title="${SENT_TXT[p[2]]}"></i><span class="t">${TIPO_TXT[p[1]]}</span><span>ver en X ↗</span></a>`).join('')}${x.p.length > 12 ? `<div class="legend">+ ${x.p.length - 12} más</div>` : ''}</div></div>`;
   }).join('') : '<div class="legend">Sin vínculos.</div>') +
     (list.length > 20 ? `<button class="more" id="more">${showAll ? 'Ver menos' : `Ver las ${list.length}`}</button>` : '');

@@ -1,33 +1,25 @@
-import numpy as np
-import networkx as nx
-import pandas as pd
-import duckdb as db
-import matplotlib.pyplot as plt
-
+# ============================================================================
+# Qué hace este script, en pocas palabras:
+#   1. Lee las publicaciones de X exportadas de Brandwatch.
+#   2. Arma una red: cada cuenta es un nodo, y si A menciona a B hay una línea A -> B.
+#   3. Calcula qué tan importante es cada cuenta (cuánto la mencionan, si es "puente", etc.).
+#   4. Dibuja el gráfico (grafo.png) y exporta todo a front/datos.js para la web.
+# Se corre por bloques (las celdas "# %%" son las secciones de Spyder / VS Code).
+# ============================================================================
+import numpy as np                # cuentas matemáticas (raíces, ángulos, percentiles)
+import networkx as nx             # arma la red y calcula las métricas de importancia
+import pandas as pd               # tablas (leer los CSV)
+import duckdb as db               # permite hacer consultas SQL sobre las tablas de pandas
+import matplotlib.pyplot as plt   # dibuja el gráfico
 
 # %% carga
-datos = pd.read_csv("data.csv")
- 
-# Limpieza: numeración tipo Spyder (0 = índice, 1 = CONTENT, ...).
-# Quedan 0 , 2, 3, 4 y de la 12 al final.
-# %% limpieza
-
-datosLimpios = db.sql("""
-    SELECT
-        autor_handle            AS autor,
-        "MENTION TYPE"          AS sentimiento,
-        "X"                     AS tipo_post,
-        tipo_interaccion,
-        direccion,
-        direccion_principal,
-        negritas,
-        negritas_cuentas,
-        texto_cortado,
-        url
-    FROM datos
-""").df()
+datos = pd.read_csv("Tablas/data.csv")             # export crudo de Brandwatch (un post por fila)
+datosLimpios = pd.read_csv("Tablas/DataLimpia.csv")  # ya limpia: autor, sentimiento, a quién menciona, url, etc.
+                                                     # (las autoimenciones ya vienen descartadas de acá)
 
 # %% sectores y colores
+# Diccionario "cuenta -> espacio político" de los actores con cargo (políticos, funcionarios).
+# Las claves van en minúscula y sin @. Estar acá = contorno dorado en el gráfico.
 sector = {
     # Jaldistas
     "osvaldojaldo": "Jaldistas",
@@ -88,6 +80,10 @@ sector = {
 
 # %% cuentas clasificadas (no son actores políticos: van con el color de su espacio, sin contorno)
 # Las que tenían '-' o quedaron vacías siguen como 'Otros' (neutras).
+# Es el mismo tipo de diccionario que arriba, pero para militantes, medios y cuentas de apoyo.
+# Para sumar una cuenta nueva: agregar una línea  "handle_en_minuscula": "Espacio",
+# (el espacio tiene que existir en `colores`, más abajo). Cualquier cuenta que no esté en
+# ninguno de los dos diccionarios queda como "Otros" (gris).
 clasificadas = {
     # Peronismo (apoyo): militantes / bots / apoyadores del peronismo
     "tucumanismo": "Peronismo (apoyo)",
@@ -202,6 +198,7 @@ clasificadas = {
 
 }
 
+# Color de cada espacio, en formato hexadecimal. Lo usan tanto el gráfico como la web.
 colores = {
     "Jaldistas":   "#1f4fd1",   # azul
     "Manzuristas": "#6b8e23",   # verde oliva
@@ -215,6 +212,12 @@ colores = {
 }
 
 # %% aristas
+# Una "arista" es una línea del grafo: de qué cuenta (origen) a qué cuenta (destino) va la mención.
+# La columna `direccion` puede traer varias cuentas separadas por "|" (un post que menciona a
+# varios), así que primero se separan: queda una fila por cada mención.
+# Después se cuenta cuántas veces se repite cada par:
+#   weight    = cantidad de menciones (más menciones = línea más gruesa, cuentas más cerca)
+#   distancia = 1/weight, la inversa: más menciones = más "cerca". La usan las métricas de abajo.
 aristas = db.sql("""
     WITH m AS (
         SELECT lower(trim(autor)) AS origen,
@@ -226,19 +229,23 @@ aristas = db.sql("""
            count(*)      AS weight,
            1.0 / count(*) AS distancia
     FROM m
-    WHERE origen <> destino
+    WHERE origen <> destino   -- red de seguridad: ignora una cuenta que se menciona a sí misma
     GROUP BY origen, destino
     ORDER BY weight DESC, origen, destino   -- desempate fijo: el layout sale igual en cada corrida
 """).df()
 
 # %% grafo
+# Se crea el grafo a partir de la tabla de aristas. DiGraph = "dirigido": importa quién
+# menciona a quién (A -> B no es lo mismo que B -> A).
 G = nx.from_pandas_edgelist(
     aristas, source="origen", target="destino",
     edge_attr=["weight", "distancia"],
     create_using=nx.DiGraph,
 )
 
+# A cada cuenta (nodo) se le agregan datos propios: espacio, color y cuántas menciones recibe/hace.
 for n in G.nodes:
+    # busca primero entre los actores con cargo, después entre los clasificados, y si no está, "Otros"
     s = sector.get(n) or clasificadas.get(n, "Otros")
     G.nodes[n]["cargo"] = n in sector      # político / gobernador / con cargo -> contorno dorado
     G.nodes[n]["sector"] = s
@@ -247,25 +254,39 @@ for n in G.nodes:
     G.nodes[n]["hechas"] = G.out_degree(n, weight="weight")     # menciones que hace
 
 # %% metricas
+# Cuatro medidas de "importancia" de cada cuenta, que se guardan en el nodo:
+#   grado_in       : qué parte del resto de las cuentas la menciona (popularidad)
+#   grado_out      : a qué parte del resto menciona ella (actividad)
+#   cercania       : qué tan fácil le resulta a las demás llegar a ella siguiendo menciones
+#   intermediacion : cuántos caminos entre otras cuentas pasan por ella (rol de "puente")
 nx.set_node_attributes(G, nx.in_degree_centrality(G), "grado_in")
 nx.set_node_attributes(G, nx.out_degree_centrality(G), "grado_out")
 nx.set_node_attributes(G, nx.closeness_centrality(G, distance="distancia"), "cercania")
 nx.set_node_attributes(G, nx.betweenness_centrality(G, weight="distancia"), "intermediacion")
 
 # %% grafico
-# Se grafica solo la componente más conectada
+# Se grafica solo la componente más conectada: el "bloque principal" de cuentas que están
+# unidas entre sí. Las cuentas aisladas o en grupitos chicos quedan afuera del PNG
+# (más abajo se ubican igual en la web).
 H = G.subgraph(max(nx.weakly_connected_components(G), key=len))
+
+# Posición de cada cuenta en el plano. spring_layout simula resortes: todas las cuentas se
+# repelen, y las que se mencionan quedan unidas (más menciones = más cerca).
+#   k          : distancia ideal entre cuentas. Más alto = nodos más separados.
+#   iterations : cuántas veces se acomoda; más iteraciones = resultado más estable.
+#   seed       : punto de partida fijo, para que el dibujo salga igual en cada corrida.
 pos = nx.spring_layout(H.to_undirected(), weight="weight", k=6 / len(H) ** 0.5 * 5, iterations=500, seed=42)
 
-tam = [4 + H.nodes[n]["recibidas"] ** 0.5 * 6 for n in H]
-col = [H.nodes[n]["color"] for n in H]
+tam = [4 + H.nodes[n]["recibidas"] ** 0.5 * 6 for n in H]   # tamaño: crece con las menciones recibidas
+col = [H.nodes[n]["color"] for n in H]                       # color según el espacio
 
 fig, ax = plt.subplots(figsize=(22, 16))
+# primero las líneas (transparentes, para que no tapen); el grosor crece con la cantidad de menciones
 nx.draw_networkx_edges(H, pos, ax=ax, alpha=0.15, arrows=False,
                        width=[0.3 + H[u][v]["weight"] * 0.2 for u, v in H.edges])
 DORADO = "#d4a017"
-idx = {n: i for i, n in enumerate(H)}
-nl = [n for n in H if not H.nodes[n]["cargo"]]
+idx = {n: i for i, n in enumerate(H)}   # posición de cada cuenta en la lista `tam`
+nl = [n for n in H if not H.nodes[n]["cargo"]]   # cuentas sin cargo: se dibujan primero
 cl = [n for n in H if H.nodes[n]["cargo"]]      # político / con cargo, se dibujan arriba
 nx.draw_networkx_nodes(H, pos, ax=ax, nodelist=nl, node_size=[tam[idx[n]] for n in nl],
                        node_color=[H.nodes[n]["color"] for n in nl], linewidths=0.3, edgecolors="white")
@@ -274,6 +295,7 @@ nx.draw_networkx_nodes(H, pos, ax=ax, nodelist=cl, node_size=[tam[idx[n]] * 1.6 
                        node_color=DORADO, linewidths=0)
 nx.draw_networkx_nodes(H, pos, ax=ax, nodelist=cl, node_size=[tam[idx[n]] for n in cl],
                        node_color=[H.nodes[n]["color"] for n in cl], linewidths=0)
+# leyenda: un punto por cada espacio + el borde dorado
 ax.legend(handles=[plt.Line2D([], [], marker="o", ls="", color=c, label=s) for s, c in colores.items()]
           + [plt.Line2D([], [], marker="o", ls="", markerfacecolor="white", markeredgecolor=DORADO,
                         markeredgewidth=2, label="Político / con cargo")])
@@ -286,36 +308,17 @@ plt.tight_layout()
 plt.savefig("grafo.png", dpi=200)
 plt.show()
 
+# tabla con todos los datos de cada cuenta (una fila por cuenta), útil para explorar en Spyder
 ads = pd.DataFrame.from_dict(dict(G.nodes(data=True)), orient="index").rename_axis("cuenta")
 
 # %% CSV de cuentas más importantes
+# Resumen por cuenta: con cuántas cuentas distintas se conecta y cuántas menciones suma en total
 grado = pd.DataFrame({
     "cuenta": [n for n in G.nodes],
     "conexiones": [G.degree(n) for n in G.nodes],                     # cuentas distintas
     "menciones": [G.degree(n, weight="weight") for n in G.nodes],     # total de menciones
     "sector": [G.nodes[n].get("sector", "Otros") for n in G.nodes],
 })
-
-importantes = db.sql("""
-    WITH nombres AS (
-        SELECT lower(autor_handle) AS cuenta,
-               any_value(regexp_extract(CONTENT, '^[^(]*\\(([^)]*)\\)', 1)) AS nombre
-        FROM datos
-        WHERE autor_handle IS NOT NULL
-        GROUP BY 1
-    )
-        SELECT g.cuenta,
-           'https://x.com/' || g.cuenta AS link,
-           n.nombre, g.sector, g.conexiones, g.menciones,
-           '' AS sector_asignado
-    FROM grado g
-    LEFT JOIN nombres n USING (cuenta)
-    WHERE g.conexiones >= 10          -- mínimo de conexiones
-       AND g.sector = 'Otros'         -- saco los 50 actores
-    ORDER BY g.conexiones DESC
-""").df()
-
-#importantes.to_csv("cuentas_importantes.csv", index=False) esto era para clasificar cuentas pero ya no se usa
 
 
 
@@ -324,6 +327,7 @@ importantes = db.sql("""
 import json
 import os
 
+# Nombre visible de cada cuenta (el texto entre paréntesis al inicio del post: "handle (Nombre)@...")
 nombres = dict(db.sql("""
     SELECT lower(autor_handle), any_value(regexp_extract(CONTENT, '^[^(]*\\(([^)]*)\\)', 1))
     FROM datos WHERE autor_handle IS NOT NULL GROUP BY 1
@@ -337,13 +341,18 @@ menciones = db.sql("""
     WHERE direccion IS NOT NULL AND direccion <> ''
 """).df()
 
+# Se abrevian los textos para que el archivo que lee la web pese menos:
 TIPO = {"retweet": "r", "respuesta": "p", "original": "o", "mencion": "m"}
-SENT = {"Negative": 0, "Neutral": 1, "Positive": 2}
+SENT = {"Negative": 0, "Neutral": 1, "Positive": 2}   # el número es la posición en [neg, neu, pos]
+# posts[(A, B)] = lista de posts en los que A mencionó a B -> [link, tipo, sentimiento].
+# Es lo que la web muestra al abrir "posts" dentro de una mención.
 posts = {}
 for o, d, url, t, s in menciones.itertuples(index=False):
     if o != d:
         posts.setdefault((o, d), []).append([url, TIPO.get(t, "m"), SENT.get(s, 1)])
 
+# Cuántos posts negativos / neutrales / positivos publicó cada cuenta (es el tono de lo que
+# ELLA dice, no de lo que dicen de ella). Se cuenta por cuenta y por sentimiento.
 sent_autor = {}   # sentimiento de lo que publica cada cuenta: [neg, neu, pos]
 for a, s, n in db.sql("SELECT lower(trim(autor)), sentimiento, count(*) FROM datosLimpios GROUP BY 1, 2").fetchall():
     sent_autor.setdefault(a, [0, 0, 0])[SENT.get(s, 1)] += n
