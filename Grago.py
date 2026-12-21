@@ -13,8 +13,9 @@ import duckdb as db               # permite hacer consultas SQL sobre las tablas
 import matplotlib.pyplot as plt   # dibuja el gráfico
 
 # %% carga
-datos = pd.read_csv("Tablas/data.csv")             # export crudo de Brandwatch (un post por fila)
-datosLimpios = pd.read_csv("Tablas/DataLimpia.csv")  # ya limpia: autor, sentimiento, a quién menciona, url, etc.
+# la genera Tablas/limpieza.py a partir de los exports de Brandwatch: una fila por publicación
+# (cuenta_autor, nombre_autor, sentimiento, cuentas_mencionadas, url_post, etc.)
+datosLimpios = pd.read_csv("Tablas/DataLimpia.csv")
                                                      # (las autoimenciones ya vienen descartadas de acá)
 
 # %% sectores y colores
@@ -213,17 +214,17 @@ colores = {
 
 # %% aristas
 # Una "arista" es una línea del grafo: de qué cuenta (origen) a qué cuenta (destino) va la mención.
-# La columna `direccion` puede traer varias cuentas separadas por "|" (un post que menciona a
+# La columna `cuentas_mencionadas` puede traer varias cuentas separadas por "|" (un post que menciona a
 # varios), así que primero se separan: queda una fila por cada mención.
 # Después se cuenta cuántas veces se repite cada par:
 #   weight    = cantidad de menciones (más menciones = línea más gruesa, cuentas más cerca)
 #   distancia = 1/weight, la inversa: más menciones = más "cerca". La usan las métricas de abajo.
 aristas = db.sql("""
     WITH m AS (
-        SELECT lower(trim(autor)) AS origen,
-               lower(trim(unnest(string_split(direccion, '|')))) AS destino
+        SELECT lower(trim(cuenta_autor)) AS origen,
+               lower(trim(unnest(string_split(cuentas_mencionadas, '|')))) AS destino
         FROM datosLimpios
-        WHERE direccion IS NOT NULL AND direccion <> ''
+        WHERE cuentas_mencionadas IS NOT NULL AND cuentas_mencionadas <> ''
     )
     SELECT origen, destino,
            count(*)      AS weight,
@@ -320,8 +321,25 @@ grado = pd.DataFrame({
     "sector": [G.nodes[n].get("sector", "Otros") for n in G.nodes],
 })
 
-
-
+# Cuentas sin clasificar con muchas conexiones: candidatas a revisar a mano y sumar a `clasificadas`.
+importantes = db.sql("""
+    WITH nombres AS (
+        SELECT lower(trim(cuenta_autor)) AS cuenta, any_value(nombre_autor) AS nombre
+        FROM datosLimpios
+        WHERE cuenta_autor IS NOT NULL
+        GROUP BY 1
+    )
+    SELECT g.cuenta,
+           'https://x.com/' || g.cuenta AS link,
+           n.nombre, g.sector, g.conexiones, g.menciones,
+           '' AS sector_asignado
+    FROM grado g
+    LEFT JOIN nombres n USING (cuenta)
+    WHERE g.conexiones >= 10          -- mínimo de conexiones
+      AND g.sector = 'Otros'          -- solo las que todavía no tienen espacio asignado
+    ORDER BY g.conexiones DESC
+""").df()
+importantes.to_csv("Tablas/cuentas_importantes.csv", index=False)   # para clasificar de forma manual
 
 # %% exportar para el front  (genera front/datos.js, que lee front/index.html)
 import json
@@ -329,16 +347,16 @@ import os
 
 # Nombre visible de cada cuenta (el texto entre paréntesis al inicio del post: "handle (Nombre)@...")
 nombres = dict(db.sql("""
-    SELECT lower(autor_handle), any_value(regexp_extract(CONTENT, '^[^(]*\\(([^)]*)\\)', 1))
-    FROM datos WHERE autor_handle IS NOT NULL GROUP BY 1
+    SELECT lower(trim(cuenta_autor)), any_value(nombre_autor)
+    FROM datosLimpios WHERE cuenta_autor IS NOT NULL GROUP BY 1
 """).fetchall())
 
 # un registro por mención (autor -> cuenta mencionada), con el post, tipo y sentimiento
 menciones = db.sql("""
-    SELECT lower(trim(autor)) AS o, lower(trim(unnest(string_split(direccion, '|')))) AS d,
-           url, tipo_interaccion AS t, sentimiento AS s
+    SELECT lower(trim(cuenta_autor)) AS o, lower(trim(unnest(string_split(cuentas_mencionadas, '|')))) AS d,
+           url_post, tipo_interaccion AS t, sentimiento AS s
     FROM datosLimpios
-    WHERE direccion IS NOT NULL AND direccion <> ''
+    WHERE cuentas_mencionadas IS NOT NULL AND cuentas_mencionadas <> ''
 """).df()
 
 # Se abrevian los textos para que el archivo que lee la web pese menos:
@@ -354,7 +372,7 @@ for o, d, url, t, s in menciones.itertuples(index=False):
 # Cuántos posts negativos / neutrales / positivos publicó cada cuenta (es el tono de lo que
 # ELLA dice, no de lo que dicen de ella). Se cuenta por cuenta y por sentimiento.
 sent_autor = {}   # sentimiento de lo que publica cada cuenta: [neg, neu, pos]
-for a, s, n in db.sql("SELECT lower(trim(autor)), sentimiento, count(*) FROM datosLimpios GROUP BY 1, 2").fetchall():
+for a, s, n in db.sql("SELECT lower(trim(cuenta_autor)), sentimiento, count(*) FROM datosLimpios GROUP BY 1, 2").fetchall():
     sent_autor.setdefault(a, [0, 0, 0])[SENT.get(s, 1)] += n
 
 # posiciones fijas: el núcleo usa el mismo layout del gráfico; las componentes chicas van en un anillo alrededor

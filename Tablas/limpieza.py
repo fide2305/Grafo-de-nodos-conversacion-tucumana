@@ -5,45 +5,45 @@ import duckdb as db
 import matplotlib.pyplot as plt
 
 # %% carga
-datos = pd.read_csv("Tablas/data.csv")
- 
-# Limpieza: numeración tipo Spyder (0 = índice, 1 = CONTENT, ...).
-# Quedan 0 , 2, 3, 4 y de la 12 al final.
-# %% limpieza
+datos1 = pd.read_csv("Tablas/Data 1.csv")
+datos2 = pd.read_csv("Tablas/Data 2.csv")
+datos3 = pd.read_csv("Tablas/Data 3.csv")
+datos4 = pd.read_csv("Tablas/Data 4.csv")
+#Son varios csv porque brandwatch solo deja bajar de a 10000 menciones
 
-datosLimpios = db.sql("""
+# Se apilan en una sola tabla. BY NAME empareja las columnas por nombre (no por posición).
+# UNION (sin ALL) descarta las filas idénticas: los exports se pisan en los bordes y
+# la misma mención puede venir en dos archivos.
+datos = db.sql("""
+    SELECT * FROM datos1
+    UNION BY NAME
+    SELECT * FROM datos2
+    UNION BY NAME
+    SELECT * FROM datos3
+    UNION BY NAME
+    SELECT * FROM datos4
+""").df()
+
+# %% limpieza
+# Una fila por publicación, con nombres en castellano y cada dato en su formato.
+datosLimpios = db.sql(r"""
     SELECT
-        autor_handle            AS autor,
-        "MENTION TYPE"          AS sentimiento,
-        "X"                     AS tipo_post,
-        tipo_interaccion,
-        direccion,
-        direccion_principal,
-        negritas,
-        negritas_cuentas,
-        texto_cortado,
-        url
+        lower(trim(autor_handle))                              AS cuenta_autor,        -- handle sin @, en minúscula
+        regexp_extract(TITLE, '^[^(]*\(([^)]*)\)', 1)          AS nombre_autor,        -- nombre visible en X: "handle (Nombre)@..."
+        strptime(TIMESTAMP, '%d/%m/%Y, %H:%M:%S')              AS fecha_hora,
+        SENTIMENT                                              AS sentimiento,         -- Positive / Neutral / Negative
+        "MENTION TYPE"                                         AS tipo_publicacion,    -- post / share / reply (de Brandwatch)
+        tipo_interaccion,                                                              -- original / retweet / respuesta / mencion
+        direccion                                              AS cuentas_mencionadas, -- separadas por " | "
+        direccion_principal                                    AS cuenta_mencionada_principal,
+        negritas_cuentas                                       AS cuentas_resaltadas,
+        negritas                                               AS terminos_resaltados,
+        texto_cortado = 'si'                                   AS texto_truncado,
+        TITLE                                                  AS texto,
+        regexp_extract(all_links, 'https?://(?:twitter|x)\.com/\w+/status(?:es)?/\d+', 0) AS url_post,   -- link a la publicación
+        url                                                    AS url_enlace           -- primer link que trae el texto (t.co)
     FROM datos
 """).df()
-datosLimpios.to_csv("Tablas/DataLimpia.csv", index=False) 
+datosLimpios.to_csv("Tablas/DataLimpia.csv", index=False)
 
-importantes = db.sql("""
-    WITH nombres AS (
-        SELECT lower(autor_handle) AS cuenta,
-               any_value(regexp_extract(CONTENT, '^[^(]*\\(([^)]*)\\)', 1)) AS nombre
-        FROM datos
-        WHERE autor_handle IS NOT NULL
-        GROUP BY 1
-    )
-        SELECT g.cuenta,
-           'https://x.com/' || g.cuenta AS link,
-           n.nombre, g.sector, g.conexiones, g.menciones,
-           '' AS sector_asignado
-    FROM grado g
-    LEFT JOIN nombres n USING (cuenta)
-    WHERE g.conexiones >= 10          -- mínimo de conexiones
-       AND g.sector = 'Otros'         -- saco los 50 actores
-    ORDER BY g.conexiones DESC
-""").df()
-
-importantes.to_csv("cuentas_importantes.csv", index=False) #exporto para clasificar de forma manual
+# La lista de cuentas importantes se arma en Grago.py: necesita `grado`, que sale del grafo.
