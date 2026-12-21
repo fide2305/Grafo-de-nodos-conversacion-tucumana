@@ -91,6 +91,48 @@ clasificadas = {
     "ejaldodeperon": "Peronismo (apoyo)",
     "changuitotuc": "Peronismo (apoyo)",
     "jaldo2027": "Peronismo (apoyo)",
+    "tomasgonzapvj": "Peronismo (apoyo)",
+    "veradsol": "Peronismo (apoyo)",
+    "noelia1958ok": "Peronismo (apoyo)",
+    "nataliotucuok": "Peronismo (apoyo)",
+    "salvadormaria77": "Peronismo (apoyo)",
+    "fattyrose1989": "Peronismo (apoyo)",
+    "kaira_hayek": "Peronismo (apoyo)",
+    "nadiapazs": "Peronismo (apoyo)",
+    "hugolandiniok": "Peronismo (apoyo)",
+    "ceferinojul": "Peronismo (apoyo)",
+    "isa_rkive": "Peronismo (apoyo)",
+    "chachoacosta87": "Peronismo (apoyo)",
+    "hinojosapjose": "Peronismo (apoyo)",
+    "cardolohernan": "Peronismo (apoyo)",
+    "violetaweber": "Peronismo (apoyo)",
+    "nahuelr0sales": "Peronismo (apoyo)",
+    "aliciarobles_70": "Peronismo (apoyo)",
+    "sevanalpingo": "Peronismo (apoyo)",
+    "pablotrot": "Peronismo (apoyo)",
+    "clauditook1": "Peronismo (apoyo)",
+    "matoscar87": "Peronismo (apoyo)",
+    "riosguadaok": "Peronismo (apoyo)",
+    "ramongonzawowf": "Peronismo (apoyo)",
+    "maritoalvarez85": "Peronismo (apoyo)",
+    "daniferrer0k": "Peronismo (apoyo)",
+    "saracohenok": "Peronismo (apoyo)",
+    "gabrieljuarz17": "Peronismo (apoyo)",
+    "jorgem4rti": "Peronismo (apoyo)",
+    "anabelalivi": "Peronismo (apoyo)",
+    "rossanalovers_": "Peronismo (apoyo)",
+    "ferrubelu": "Peronismo (apoyo)",
+    "peronistacomu": "Peronismo (apoyo)",
+    "paook88": "Peronismo (apoyo)",
+    "maxsegovi": "Peronismo (apoyo)",
+    "brauramirez_": "Peronismo (apoyo)",
+    "gastonbferro": "Peronismo (apoyo)",
+    "biancciok": "Peronismo (apoyo)",
+    "drrojasdaniel": "Peronismo (apoyo)",
+    "sosa_romeokk": "Peronismo (apoyo)",
+    "tamurivas": "Peronismo (apoyo)",
+    "urriagavaleria": "Peronismo (apoyo)",
+    "marianritzz": "Peronismo (apoyo)",
     "digitaltuc": "Peronismo (apoyo)",
     "esecabello": "Peronismo (apoyo)",
     "tucumanalerta": "Peronismo (apoyo)",
@@ -134,10 +176,13 @@ clasificadas = {
     "evitatucumana": "Peronismo (apoyo)",
     "muypolitizhada": "Peronismo (apoyo)",
     "jaldoricotero": "Peronismo (apoyo)",
-    "Tucu_Peronista": "Peronismo (apoyo)",
+    "tucu_peronista": "Peronismo (apoyo)",
     "fabriciomolinaf": "Peronismo (apoyo)",
     # LLA (apoyo): militantes / bots / apoyadores de LLA
     "rickgraciebjj": "LLA (apoyo)",
+    "anomalomusic": "LLA (apoyo)",
+    "jo_zarate": "LLA (apoyo)",
+    "lucianomatiasc2": "LLA (apoyo)",
     "malevo97": "LLA (apoyo)",
     "ines_andina": "LLA (apoyo)",
     "lic_pichicho": "LLA (apoyo)",
@@ -180,7 +225,7 @@ clasificadas = {
     "arielreyna1971": "LLA (apoyo)",
     "pablozmr": "LLA (apoyo)",
     "jorgevictorwest": "LLA (apoyo)",
-    "normaS36736": "LLA (apoyo)",
+    "normas36736": "LLA (apoyo)",
     "drz073": "LLA (apoyo)",
     "lukasmartin81": "LLA (apoyo)",
     "tucxderecha" : "LLA (apoyo)",
@@ -384,7 +429,12 @@ fijas = {n: abrir(x, y) for n, (x, y) in pos.items()}
 chicas = [c for c in nx.weakly_connected_components(G) if not c <= set(H)]
 for i, c in enumerate(chicas):
     ang = 2 * np.pi * i / len(chicas)
-    for n, (x, y) in nx.spring_layout(G.subgraph(c).to_undirected(), seed=42, scale=0.04).items():
+    # `c` es un set y su orden cambia entre corridas: se arma el subgrafo con los nodos en el orden
+    # fijo de G, así la semilla parte siempre del mismo lugar y el grupo no se mueve.
+    sub = nx.Graph()
+    sub.add_nodes_from(n for n in G if n in c)
+    sub.add_edges_from(G.subgraph(c).to_undirected().edges(data=True))
+    for n, (x, y) in nx.spring_layout(sub, seed=42, scale=0.04).items():
         fijas[n] = (1.3 * np.cos(ang) + float(x), 1.3 * np.sin(ang) + float(y))
 
 front = {
